@@ -1,6 +1,6 @@
 #!/usr/bin/env fish
 
-set -l REPO "/run/media/$USER/backup drive/restic-backup"
+set -l REPO "/run/media/$USER/BACKUP_DRIVE/restic"
 set -l PASSWORD_COMMAND "kwallet-query -f Restic -r WALLET_ENTRY kdewallet"
 
 echo "==> Personal backup"
