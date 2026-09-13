@@ -1,0 +1,12 @@
+{
+  "username": "commander",
+  "homeDirectory": "/home/commander",
+  "system": "x86_64-linux",
+  "dotfilesDirectory": "/home/commander/dotfiles",
+  "configBibleDirectory": "/home/commander/github/projects/config-bible",
+  "backupMount": "/run/media/commander/BACKUP_DRIVE",
+  "resticRepository": "/run/media/commander/BACKUP_DRIVE/restic",
+  "wallet": "kdewallet",
+  "walletFolder": "Restic",
+  "walletEntry": "WALLET_ENTRY"
+}
