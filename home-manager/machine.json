@@ -10,5 +10,7 @@
   "resticRepository": "/run/media/commander/BACKUP_DRIVE/restic",
   "wallet": "kdewallet",
   "walletFolder": "Restic",
-  "walletEntry": "WALLET_ENTRY"
+  "walletEntry": "WALLET_ENTRY",
+  "offsiteRepository": "s3:https://s3.example.invalid/bucket/path",
+  "offsiteWalletEntry": "OFFSITE_ENTRY"
 }
