@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "Commanderx-code/Myfish",
-  "revision": "9d602a1fbcd586e308f4b23b9dfc916f304eb83f",
+  "revision": "8d24d21517140a5324265ecb2c9dec2fb176da8c",
   "overrides": {
     "rgi.fish": "Accepts ripgrep arguments instead of prompting for a query.",
     "fzf_rg_search.fish": "Searches the workstation local-bin directory as well as the current directory.",
