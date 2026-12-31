@@ -51,9 +51,9 @@ in
   netwatch = binary {
     name = "netwatch";
     helpText = "netwatch";
-    version = "1.0.2";
-    url = "https://github.com/matthart1983/netwatch/releases/download/v1.0.2/netwatch-linux-x86_64.tar.gz";
-    sha256 = "62ecc48af0e6a4ac35d29d2336ad268ecc61f5d7c1e00b6043edfdb6f02f8548";
+    version = "1.1.0";
+    url = "https://github.com/matthart1983/netwatch/releases/download/v1.1.0/netwatch-linux-x86_64.tar.gz";
+    sha256 = "5cd79eacdd26c96fbd585de2d08a4a90080d6df069f289e829c5717f8bb88aa6";
     unpack = ''tar -xOf "$src" netwatch-linux-x86_64 > "$out/libexec/netwatch"'';
   };
   tfm = binary {
