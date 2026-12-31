@@ -121,27 +121,31 @@ Instead, it regenerates boot configuration from the current installation.
 
 ---
 
-# 5. Unlock Linux-Backup
+# 5. Unlock the backup drive
 
-Connect the Crucial X6.
+In the commands below, replace `BACKUP_DRIVE` with the drive's label and
+`WALLET_ENTRY` with its KWallet entry name. On a working machine both are in
+`~/.config/dotfiles/private.json`.
+
+Connect the drive.
 
 Unlock the LUKS container.
 
 The expected mount point is:
 
-    /run/media/commander/Linux-Backup
+    /run/media/commander/BACKUP_DRIVE
 
 Verify:
 
-    mountpoint /run/media/commander/Linux-Backup
+    mountpoint /run/media/commander/BACKUP_DRIVE
 
 The Restic repository should exist at:
 
-    /run/media/commander/Linux-Backup/restic
+    /run/media/commander/BACKUP_DRIVE/restic
 
 Encrypted recovery files should exist at:
 
-    /run/media/commander/Linux-Backup/secrets
+    /run/media/commander/BACKUP_DRIVE/secrets
 
 ---
 
@@ -156,7 +160,7 @@ Find the newest credential file:
         command /usr/bin/ls \
             --color=never \
             -1t \
-            /run/media/$USER/Linux-Backup/secrets/restic-password-*.gpg \
+            /run/media/$USER/BACKUP_DRIVE/secrets/restic-password-*.gpg \
         | command head -n 1
     )
 
@@ -179,7 +183,7 @@ To load it temporarily into Fish:
 Test access:
 
     printf '%s\n' "$RECOVERED_PASSWORD" | restic \
-        --repo "/run/media/$USER/Linux-Backup/restic" \
+        --repo "/run/media/$USER/BACKUP_DRIVE/restic" \
         --password-file /dev/stdin \
         snapshots
 
@@ -197,8 +201,8 @@ Restic repository.
 First inspect available snapshots:
 
     restic \
-        --repo "/run/media/$USER/Linux-Backup/restic" \
-        --password-command "kwallet-query -f Restic -r Crucial-X6 kdewallet" \
+        --repo "/run/media/$USER/BACKUP_DRIVE/restic" \
+        --password-command "kwallet-query -f Restic -r WALLET_ENTRY kdewallet" \
         snapshots
 
 If KWallet is not restored yet, use the recovered password instead.
@@ -209,7 +213,7 @@ Load the recovered credential:
         command /usr/bin/ls \
             --color=never \
             -1t \
-            /run/media/$USER/Linux-Backup/secrets/restic-password-*.gpg \
+            /run/media/$USER/BACKUP_DRIVE/secrets/restic-password-*.gpg \
         | command head -n 1
     )
 
@@ -220,7 +224,7 @@ Load the recovered credential:
 Inspect snapshots:
 
     printf '%s\n' "$RECOVERED_PASSWORD" | restic \
-        --repo "/run/media/$USER/Linux-Backup/restic" \
+        --repo "/run/media/$USER/BACKUP_DRIVE/restic" \
         --password-file /dev/stdin \
         snapshots
 
@@ -230,7 +234,7 @@ overwriting the home directory:
     mkdir -p ~/restic-restore-test
 
     printf '%s\n' "$RECOVERED_PASSWORD" | restic \
-        --repo "/run/media/$USER/Linux-Backup/restic" \
+        --repo "/run/media/$USER/BACKUP_DRIVE/restic" \
         --password-file /dev/stdin \
         restore latest \
         --target ~/restic-restore-test
@@ -253,7 +257,7 @@ a staging restore preferable before copying data back into the live home.
 
 Encrypted secret archives are stored under:
 
-    /run/media/commander/Linux-Backup/secrets
+    /run/media/commander/BACKUP_DRIVE/secrets
 
 They contain backups of:
 
@@ -295,13 +299,13 @@ the restored database immediately.
 
 The Restic password should again be available through:
 
-    kwallet-query -f Restic -r Crucial-X6 kdewallet
+    kwallet-query -f Restic -r WALLET_ENTRY kdewallet
 
 Test:
 
     restic \
-        --repo "/run/media/$USER/Linux-Backup/restic" \
-        --password-command "kwallet-query -f Restic -r Crucial-X6 kdewallet" \
+        --repo "/run/media/$USER/BACKUP_DRIVE/restic" \
+        --password-command "kwallet-query -f Restic -r WALLET_ENTRY kdewallet" \
         snapshots --latest 1
 
 ---
@@ -390,8 +394,8 @@ Check Home Manager:
 Check Restic:
 
     restic \
-        --repo "/run/media/$USER/Linux-Backup/restic" \
-        --password-command "kwallet-query -f Restic -r Crucial-X6 kdewallet" \
+        --repo "/run/media/$USER/BACKUP_DRIVE/restic" \
+        --password-command "kwallet-query -f Restic -r WALLET_ENTRY kdewallet" \
         check
 
 Check backup automation:
@@ -408,23 +412,23 @@ Check maintenance timers:
 
 # 13b. Restore from the offsite repository
 
-Use this when the Crucial X6 is unavailable or damaged. It needs the offsite
+Use this when the backup drive is unavailable or damaged. It needs the offsite
 repository password and the S3 application key, both of which are stored in KDE
 Wallet during normal operation and should also exist in a password manager.
 
     export AWS_ACCESS_KEY_ID='<S3 key ID>'
     export AWS_SECRET_ACCESS_KEY='<S3 application key>'
 
-    restic --repo "$(jq -r .offsiteRepository ~/.config/dotfiles/machine.json)" \
+    restic --repo "$(jq -r .offsiteRepository ~/.config/dotfiles/private.json)" \
         snapshots
 
     mkdir -p ~/restic-restore-offsite
-    restic --repo "$(jq -r .offsiteRepository ~/.config/dotfiles/machine.json)" \
+    restic --repo "$(jq -r .offsiteRepository ~/.config/dotfiles/private.json)" \
         restore latest --target ~/restic-restore-offsite
 
 Restic prompts for the repository password. On a fresh install without the
 dotfiles configuration, copy the repository URL from Backblaze instead of
-`machine.json`. Downloads, build output, dependency caches and files over 1 GiB
+`private.json`. Downloads, build output, dependency caches and files over 1 GiB
 were never sent offsite; download or rebuild those.
 
 Unset the two variables afterward:
@@ -485,7 +489,8 @@ Always:
 
 Before rebuilding on a replacement machine, review
 [home-manager/machine.json](home-manager/machine.json). It controls workstation
-paths, the Home Manager profile, backup location, and KWallet entry identifiers.
+paths and the Home Manager profile. The backup location and KWallet entry names
+are in the untracked `~/.config/dotfiles/private.json`; `scripts/setup` writes it.
 See [STRUCTURE.md](STRUCTURE.md) for runtime overrides and prerequisites.
 
 Use `restore-system --dry-run` and `restore-apps --dry-run` to inspect available

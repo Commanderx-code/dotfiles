@@ -1,8 +1,11 @@
 # Configuration ownership and maintenance
 
 `home-manager/machine.json` is the shared source for the username, home directory,
-architecture, dotfiles path, backup mount/repository, and KWallet
-entry names. It contains identifiers, never the Restic password. Edit it before
+architecture and dotfiles path. Its backup mount, repository and KWallet entry are
+generic stand-ins. The real ones (`backupMount`, `resticRepository`, `walletFolder`,
+`walletEntry`, `offsiteRepository`, `offsiteWalletEntry`) go in the untracked
+`~/.config/dotfiles/private.json`, whose values win; `scripts/setup` writes it.
+Neither file holds the Restic password. Edit it before
 building on another host. Home Manager reads it at evaluation time and installs
 it as `~/.config/dotfiles/machine.json`; operational scripts read the same JSON via
 `jq`. Repository scripts use the adjacent copy without requiring a prior switch.
@@ -136,8 +139,8 @@ action revisions. It validates and builds without activating Home Manager.
 
 ## Offsite repository
 
-`offsiteRepository` and `offsiteWalletEntry` in `machine.json` are optional. When
-the repository is set, `backup-offsite` sends the shared personal path list
+`offsiteRepository` and `offsiteWalletEntry` in `private.json` are optional, and
+`offsiteBackup` in `machine.json` installs the timers. When the repository is set, `backup-offsite` sends the shared personal path list
 (`scripts/lib/backup-paths.fish`) to it, excluding `~/Pictures`, `~/github`
 (every Git checkout, including the dotfiles), `~/Downloads`, directories
 marked with `CACHEDIR.TAG` (Cargo registry and `target/`), `node_modules`,
@@ -158,7 +161,8 @@ drive backup can run at the same time. Without a network connection the backup
 exits quietly and the next run catches up; `backup-health` flags the offsite
 backup after two days and the daily reminder sends a separate notification.
 Each unit has the same `OnFailure` notification as the local jobs. Nothing is
-installed on a machine whose `machine.json` lacks `offsiteRepository`.
+installed on a machine whose `machine.json` does not set `offsiteBackup`. With it
+set but no repository in `private.json`, `backup-offsite` fails and notifies.
 
 ## Backup coverage and health
 
@@ -208,8 +212,8 @@ remain on disk and are protected by the external Restic backup; they are not
 included in future Git commits. Ignoring a file does not erase earlier commits,
 and cannot detect secrets pasted into otherwise tracked configuration files.
 `home-manager/machine.json` remains tracked because the Git-based Nix flake
-requires it. It contains machine identifiers and paths, so keep credentials out
-of it. Use sanitized example files when documenting secret configuration.
+requires it. It contains machine identifiers and paths, so keep credentials and
+backup locations out of it; the latter go in `~/.config/dotfiles/private.json`. Use sanitized example files when documenting secret configuration.
 
 ## Application backup registrations
 

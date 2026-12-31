@@ -19,7 +19,8 @@ class Workflows(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.env = dict(os.environ, DOTFILES_DIR=str(self.root),
-                        DOTFILES_MACHINE_CONFIG=str(ROOT / 'home-manager/machine.json'))
+                        DOTFILES_MACHINE_CONFIG=str(ROOT / 'home-manager/machine.json'),
+                        DOTFILES_PRIVATE_CONFIG=str(self.root / 'private.json'))
 
     def fish(self, script, *args):
         return subprocess.run([FISH, '--no-config', str(SCRIPTS / script), *args],
@@ -232,16 +233,52 @@ class Workflows(unittest.TestCase):
     def test_offsite_backup_is_a_no_op_until_configured(self):
         self.offsite_mocks()
         self.env.pop('OFFSITE_REPOSITORY')
-        # This workstation's machine.json names a repository; a machine without one must stay quiet.
+        # This workstation's machine.json turns offsite backups on; a machine without them must stay quiet.
         machine = json.loads((ROOT / 'home-manager/machine.json').read_text())
-        machine.pop('offsiteRepository', None)
-        machine.pop('offsiteWalletEntry', None)
+        machine.pop('offsiteBackup', None)
         (self.root / 'machine.json').write_text(json.dumps(machine))
         self.env['DOTFILES_MACHINE_CONFIG'] = str(self.root / 'machine.json')
         result = self.fish('backup-offsite.fish')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('not configured', result.stdout)
         self.assertFalse(list(self.root.rglob('backup.success')))
+
+    def test_offsite_backup_fails_when_turned_on_without_a_repository(self):
+        self.offsite_mocks()
+        self.env.pop('OFFSITE_REPOSITORY')
+        result = self.fish('backup-offsite.fish')
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn('no repository is set', result.stderr)
+
+    def settings(self):
+        for name in ('BACKUP_MOUNT', 'RESTIC_REPOSITORY', 'RESTIC_WALLET', 'RESTIC_WALLET_ENTRY',
+                     'RESTIC_WALLET_FOLDER', 'OFFSITE_REPOSITORY', 'OFFSITE_WALLET_ENTRY'):
+            self.env.pop(name, None)
+        return subprocess.run([FISH, '--no-config', '-c',
+            'source $argv[1]; or exit 1; printf "%s\\n" "$BACKUP_MOUNT" "$RESTIC_WALLET" "$OFFSITE_REPOSITORY"',
+            str(SCRIPTS / 'lib/settings.fish')], env=self.env, text=True, capture_output=True)
+
+    def test_private_settings_win_over_the_tracked_ones(self):
+        machine = json.loads((ROOT / 'home-manager/machine.json').read_text())
+        result = self.settings()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [machine['backupMount'], machine['wallet'], ''])
+        (self.root / 'private.json').write_text(json.dumps(
+            {'backupMount': '/mnt/my drive', 'offsiteRepository': 's3:https://s3.example.invalid/b'}))
+        self.assertEqual(self.settings().stdout.splitlines(),
+                         ['/mnt/my drive', machine['wallet'], 's3:https://s3.example.invalid/b'])
+
+    def test_broken_private_settings_stop_the_scripts(self):
+        (self.root / 'private.json').write_text('{')
+        result = self.settings()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('not valid JSON', result.stderr)
+
+    def test_the_tracked_settings_name_no_real_backup(self):
+        machine = json.loads((ROOT / 'home-manager/machine.json').read_text())
+        self.assertNotIn('offsiteRepository', machine)
+        self.assertNotIn('offsiteWalletEntry', machine)
+        self.assertEqual(Path(machine['backupMount']).name, 'Backup')
 
     def test_offsite_backup_records_success_only_after_restic_succeeds(self):
         self.offsite_mocks(restic='printf "%s\\n" "$@" > "$RESTIC_ARGS_FILE"; exit 42')

@@ -6,11 +6,10 @@
   "gitEmail": "65996567+Commanderx-code@users.noreply.github.com",
   "system": "x86_64-linux",
   "dotfilesDirectory": "/home/commander/github/projects/dotfiles",
-  "backupMount": "/run/media/commander/Linux-Backup",
-  "resticRepository": "/run/media/commander/Linux-Backup/restic",
+  "backupMount": "/run/media/commander/Backup",
+  "resticRepository": "/run/media/commander/Backup/restic",
   "wallet": "kdewallet",
   "walletFolder": "Restic",
-  "walletEntry": "Crucial-X6",
-  "offsiteRepository": "s3:https://s3.us-east-005.backblazeb2.com/garuda-home-backup/garuda-home",
-  "offsiteWalletEntry": "B2-garuda-home"
+  "walletEntry": "Backup",
+  "offsiteBackup": true
 }
