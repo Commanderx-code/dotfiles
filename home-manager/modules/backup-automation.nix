@@ -6,7 +6,7 @@
 }:
 
 let
-  offsite = (machine.offsiteRepository or "") != "";
+  offsite = machine.offsiteBackup or false;
 in
 {
   home.file.".local/bin/backup-on-mount" = {
@@ -61,7 +61,8 @@ in
     };
 
     Path = {
-      PathChanged = builtins.dirOf machine.backupMount;
+      # Where udisks mounts drives; the drive itself is named in private.json.
+      PathChanged = "/run/media/${machine.username}";
       Unit = "backup-on-mount.service";
     };
 
@@ -159,7 +160,8 @@ in
 
   # The offsite repository needs no drive, so it runs on a clock: a nightly
   # backup, weekly pruning and a monthly data sample, each with its own
-  # failure notification. Nothing here exists until machine.json names it.
+  # failure notification. Nothing here exists until machine.json sets
+  # offsiteBackup; the repository itself is named in the untracked private.json.
   systemd.user.services.backup-offsite = lib.mkIf offsite {
     Unit = {
       Description = "Nightly Restic backup to the offsite repository";

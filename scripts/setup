@@ -7,6 +7,8 @@ set -euo pipefail
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 machine="$repo/home-manager/machine.json"
 zed_settings="$repo/configs/zed/settings.json"
+# Backup locations and wallet entry names, kept out of Git.
+private="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/private.json"
 dry_run=false
 
 case "${1:-}" in
@@ -54,18 +56,21 @@ ask() {
   printf '%s\n' "$answer"
 }
 
-# A value from machine.json, but only once it describes this account, so a
-# rerun offers your own answers and a fresh clone does not offer the author's.
+# A value from private.json, or from machine.json once that describes this account,
+# so a rerun offers your own answers and a fresh clone does not offer the author's.
 saved() {
-  python3 -I - "$machine" "$USER" "$1" <<'PY'
+  python3 -I - "$machine" "$private" "$USER" "$1" <<'PY'
 import json, sys
-path, user, key = sys.argv[1:]
-try:
-    data = json.load(open(path))
-except (OSError, ValueError):
+path, private, user, key = sys.argv[1:]
+def load(name):
+    try:
+        return json.load(open(name))
+    except (OSError, ValueError):
+        return {}
+data = load(path)
+if data.get('username') != user:
     data = {}
-if data.get('username') == user:
-    print(data.get(key, ''))
+print({**data, **load(private)}.get(key, ''))
 PY
 }
 
@@ -294,12 +299,34 @@ read -r -p 'Type APPLY to continue: ' confirmation
 
 echo
 echo '==> Machine settings'
+[[ ! -e "$private" ]] || python3 -I -c 'import json, sys; assert isinstance(json.load(open(sys.argv[1])), dict)' \
+  "$private" 2>/dev/null || die "$private is not valid JSON; fix or remove it first."
+private_settings=$(
+  BACKUP_MOUNT=$backup_mount RESTIC_REPOSITORY=$restic_repository \
+    WALLET_FOLDER=$wallet_folder WALLET_ENTRY=$wallet_entry python3 -I - "$private" <<'PY'
+import json, os, sys
+env = os.environ
+try:
+    data = json.load(open(sys.argv[1]))
+except FileNotFoundError:
+    data = {}
+# Keeps other keys, such as an offsite repository.
+data.update({
+    'backupMount': env['BACKUP_MOUNT'],
+    'resticRepository': env['RESTIC_REPOSITORY'],
+    'walletFolder': env['WALLET_FOLDER'],
+    'walletEntry': env['WALLET_ENTRY'],
+})
+print(json.dumps(data, indent=2, ensure_ascii=False))
+PY
+)
 settings=$(
   DISPLAY_NAME=$display_name GIT_NAME=$git_name GIT_EMAIL=$git_email REPO=$repo \
-    BACKUP_MOUNT=$backup_mount RESTIC_REPOSITORY=$restic_repository \
-    WALLET=$wallet WALLET_FOLDER=$wallet_folder WALLET_ENTRY=$wallet_entry python3 -I - <<'PY'
+    WALLET=$wallet PRIVATE_SETTINGS=$private_settings python3 -I - <<'PY'
 import json, os
 env = os.environ
+# Generic stand-ins: the real backup names are in private.json.
+mount = f"/run/media/{env['USER']}/Backup"
 print(json.dumps({
     'username': env['USER'],
     'homeDirectory': env['HOME'],
@@ -308,20 +335,25 @@ print(json.dumps({
     'gitEmail': env['GIT_EMAIL'],
     'system': 'x86_64-linux',
     'dotfilesDirectory': env['REPO'],
-    'backupMount': env['BACKUP_MOUNT'],
-    'resticRepository': env['RESTIC_REPOSITORY'],
+    'backupMount': mount,
+    'resticRepository': mount + '/restic',
     'wallet': env['WALLET'],
-    'walletFolder': env['WALLET_FOLDER'],
-    'walletEntry': env['WALLET_ENTRY'],
+    'walletFolder': 'Restic',
+    'walletEntry': 'Backup',
+    'offsiteBackup': bool(json.loads(env['PRIVATE_SETTINGS']).get('offsiteRepository')),
 }, indent=2, ensure_ascii=False))
 PY
 )
 if "$dry_run"; then
   echo "Would write $machine:"
   printf '%s\n' "$settings"
+  echo "Would write $private:"
+  printf '%s\n' "$private_settings"
   echo "Would point the Nix profile paths in $zed_settings at $HOME."
 else
   printf '%s\n' "$settings" >"$machine"
+  mkdir -p -- "$(dirname -- "$private")"
+  (umask 077 && printf '%s\n' "$private_settings" >"$private")
   # Zed keeps this file writable and takes absolute paths to the Nix tools.
   python3 -I - "$zed_settings" "$HOME" <<'PY'
 import re, sys
@@ -332,7 +364,7 @@ updated = re.sub(r'"/home/[^/"]+/\.nix-profile/', lambda _: f'"{home}/.nix-profi
 if updated != text:
     path.write_text(updated)
 PY
-  echo "Wrote $machine"
+  echo "Wrote $machine and $private"
 fi
 
 echo

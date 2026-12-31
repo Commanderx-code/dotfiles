@@ -30,7 +30,9 @@ and which are reference presets or recovery material.
 This is a personal workstation configuration for `x86_64-linux` on Garuda/KDE.
 [home-manager/machine.json](home-manager/machine.json) holds everything tied to
 one person and machine: the username, home directory, greeting name, Git
-identity, repository path, backup destination and KWallet identifiers.
+identity and repository path. Its backup values are generic stand-ins; the real
+backup destination and KWallet entry names go in the untracked
+`~/.config/dotfiles/private.json`, which wins over it.
 
 ### On a new machine
 
@@ -42,6 +44,7 @@ scripts/setup
 
 `scripts/setup` asks for your greeting name, Git identity and backup drive, shows
 its plan and waits for `APPLY`. It then rewrites `machine.json` for your account,
+writes the backup destination to `~/.config/dotfiles/private.json`,
 installs Zed, Ghostty and the other system applications with Pacman, installs Nix
 when missing, and builds and activates Home Manager. Existing files that Home
 Manager replaces are kept with a `.before-dotfiles` suffix. Nix and Home Manager
@@ -160,7 +163,7 @@ and the [Neovim notes](configs/nvim/README.md) for editor behavior.
 ## Backup and recovery
 
 Personal backups use Restic on the encrypted external drive configured in
-`machine.json`. Normal runs retrieve the repository password from KDE Wallet.
+`~/.config/dotfiles/private.json`. Normal runs retrieve the repository password from KDE Wallet.
 Separate GPG archives protect SSH, GnuPG and KDE Wallet data, plus a standalone
 Restic recovery credential.
 
@@ -175,7 +178,8 @@ Backups and repository jobs run one at a time. A manual `backup-personal` or
 finish, and says so, instead of failing on the repository lock.
 
 An optional second repository lives off the machine: `offsiteRepository` in
-`machine.json` names a Backblaze B2 bucket through its S3 API, and
+`private.json` names a Backblaze B2 bucket through its S3 API, `offsiteBackup` in
+`machine.json` turns on its timers, and
 `backup-offsite --setup` stores the S3 key and a generated repository password
 in KDE Wallet and initializes the repository. A nightly timer then backs up the
 same personal paths minus Pictures, Git checkouts, Downloads, build output,
@@ -235,11 +239,8 @@ GitHub Actions runs the same build check on pushes and pull requests.
 | :--- | :--- |
 | [Myfish](https://github.com/Commanderx-code/Myfish) | Portable Fish, Bash and Zsh setup for Linux and macOS. |
 | [Helix Toolbox](https://github.com/Commanderx-code/Helix-toolbox) | Linux setup menus and individual dotfiles installers; replaces Commander Toolbox. |
-| [Config Bible](https://github.com/Commanderx-code) | Workstation handbook with web and desktop viewers. |
 
-Config Bible owns and installs its own commands, desktop launcher, and optional
-Home Manager module. Follow its repository README for installation. The full
-configuration and maintenance reference for these dotfiles lives in
+The full configuration and maintenance reference for these dotfiles lives in
 [STRUCTURE.md](STRUCTURE.md).
 
 ## Helix Toolbox integration

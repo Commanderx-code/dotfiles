@@ -1,7 +1,7 @@
 #!/usr/bin/env fish
 
 # Personal files to the offsite Restic repository (Backblaze B2 over its S3 API).
-# The repository URL comes from machine.json; the repository password and the S3
+# The repository URL comes from the untracked private.json; the repository password and the S3
 # credentials live in KDE Wallet next to the local repository's password.
 #
 #   backup-offsite          back up now (the daily timer runs this)
@@ -16,8 +16,13 @@ source "$settings_file"; or exit 1
 
 if not set -q OFFSITE_REPOSITORY
     echo "Offsite backup is not configured."
-    echo "Add offsiteRepository to machine.json, for example:"
-    echo '  "offsiteRepository": "s3:https://s3.us-west-004.backblazeb2.com/<bucket>/garuda-home"'
+    echo "Add offsiteRepository to $DOTFILES_PRIVATE_CONFIG, for example:"
+    echo '  "offsiteRepository": "s3:https://s3.us-west-004.backblazeb2.com/<bucket>/<path>"'
+    # A machine that declares offsite backups must not skip them quietly.
+    if jq -e '.offsiteBackup == true' "$DOTFILES_MACHINE_CONFIG" >/dev/null 2>&1
+        echo "Error: machine.json turns on offsite backups, but no repository is set." >&2
+        exit 1
+    end
     exit 0
 end
 
